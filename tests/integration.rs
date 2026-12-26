@@ -12,8 +12,8 @@ mod tests {
 
     #[test]
     fn lex_float() {
-        let tokens = spring::Lexer::new("3.14").tokenize().unwrap();
-        assert_eq!(tokens[0], Token::Number(3.14));
+        let tokens = spring::Lexer::new("3.25").tokenize().unwrap();
+        assert_eq!(tokens[0], Token::Number(3.25));
     }
 
     #[test]
@@ -242,14 +242,14 @@ mod tests {
     }
 
     #[test]
-    fn autumn_identity_add_zero() {
+    fn autumn_keeps_add_zero() {
+        // `-0.0 + 0.0` is `+0.0`, so `y + 0` is not always `y`.
         let mut prog = spring("let x = y + 0;").unwrap();
         autumn(&mut prog);
-        match &prog.stmts[0] {
-            Stmt::Let(_, Expr::Var(name)) => assert_eq!(name, "y"),
-            Stmt::Let(_, e) => panic!("expected Var, got {e:?}"),
-            _ => panic!("expected Let"),
-        }
+        assert!(matches!(
+            &prog.stmts[0],
+            Stmt::Let(_, Expr::Binary(_, BinOp::Add, _))
+        ));
     }
 
     #[test]
@@ -263,14 +263,14 @@ mod tests {
     }
 
     #[test]
-    fn autumn_strength_reduce_mul2() {
+    fn autumn_does_not_copy_the_operand_of_mul2() {
+        // Rewriting to `y + y` copied the whole operand, calls included.
         let mut prog = spring("let x = y * 2;").unwrap();
         autumn(&mut prog);
-        match &prog.stmts[0] {
-            Stmt::Let(_, Expr::Binary(_, BinOp::Add, _)) => {}
-            Stmt::Let(_, e) => panic!("expected add after strength reduction, got {e:?}"),
-            _ => panic!("expected Let"),
-        }
+        assert!(matches!(
+            &prog.stmts[0],
+            Stmt::Let(_, Expr::Binary(_, BinOp::Mul, _))
+        ));
     }
 
     #[test]
@@ -327,7 +327,7 @@ mod tests {
     fn ternary_roundtrip() {
         for n in [-100i64, -5, -1, 0, 1, 2, 5, 42, 100, 999] {
             let trits = ast::ternary::encode_int(n);
-            let decoded = ast::ternary::decode_int(&trits);
+            let decoded = ast::ternary::decode_int(&trits).unwrap();
             assert_eq!(decoded, n, "roundtrip failed for {n}");
         }
     }
@@ -344,7 +344,7 @@ mod tests {
     #[test]
     fn winter_emit_literal() {
         let prog = spring("let x = 42;").unwrap();
-        let bc = winter(&prog);
+        let bc = winter(&prog).unwrap();
         assert!(!bc.instructions.is_empty());
         assert!(bc.constants.contains(&42.0));
     }
@@ -352,7 +352,7 @@ mod tests {
     #[test]
     fn winter_emit_binary() {
         let prog = spring("let x = 2 + 3;").unwrap();
-        let bc = winter(&prog);
+        let bc = winter(&prog).unwrap();
         // Should have load_const, load_const, add, assign
         assert!(bc.instructions.len() >= 3);
     }
@@ -360,7 +360,7 @@ mod tests {
     #[test]
     fn winter_emit_constants() {
         let prog = spring("let a = 1; let b = 2; let c = 3;").unwrap();
-        let bc = winter(&prog);
+        let bc = winter(&prog).unwrap();
         assert!(bc.constants.contains(&1.0));
         assert!(bc.constants.contains(&2.0));
         assert!(bc.constants.contains(&3.0));
@@ -369,7 +369,7 @@ mod tests {
     #[test]
     fn winter_emit_unary() {
         let prog = spring("let x = -5;").unwrap();
-        let bc = winter(&prog);
+        let bc = winter(&prog).unwrap();
         assert!(bc.instructions.len() >= 2);
     }
 
@@ -382,7 +382,7 @@ mod tests {
         assert!(summer(&prog).is_ok());
         let mut opt_prog = prog.clone();
         autumn(&mut opt_prog);
-        let _bc = winter(&opt_prog);
+        let _bc = winter(&opt_prog).unwrap();
     }
 
     #[test]
@@ -392,7 +392,7 @@ mod tests {
         summer(&prog).unwrap();
         autumn(&mut prog);
         // After optimization, the expression should be folded
-        let bc = winter(&prog);
+        let bc = winter(&prog).unwrap();
         assert!(bc.constants.contains(&14.0));
     }
 }

@@ -1,11 +1,14 @@
 [package]
 name = "grove-compiler"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
-description = "Season-based compiler pipeline with ternary bytecode — Spring→Summer→Autumn→Winter"
+description = "Season-based compiler pipeline with stack-machine bytecode with balanced-ternary operands — Spring→Summer→Autumn→Winter"
 license = "MIT"
 repository = "https://github.com/SuperInstance/grove-compiler"
 keywords = ["compiler", "ternary", "bytecode", "parser", "seasons"]
 
 [dependencies]
 serde = { version = "1", features = ["derive"] }
+
+[dev-dependencies]
+serde_json = "1"

@@ -88,20 +88,56 @@ impl Trit {
     }
 
     /// Create from integer value.
-    pub fn from_value(v: i8) -> Self {
+    pub fn from_value(v: i8) -> Option<Self> {
         match v {
-            -1 => Trit::Neg,
-            0 => Trit::Zero,
-            1 => Trit::Pos,
-            _ => panic!("trit value must be -1, 0, or 1, got {v}"),
+            -1 => Some(Trit::Neg),
+            0 => Some(Trit::Zero),
+            1 => Some(Trit::Pos),
+            _ => None,
         }
     }
+}
+
+/// The operations of the stack machine.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Opcode {
+    /// Push `constants[operand]`.
+    Const,
+    /// Push the variable in slot `operand`.
+    Load,
+    /// Pop into the variable in slot `operand`.
+    Store,
+    /// Pop the right side, then the left, and push the result. The same holds
+    /// for the other two-sided operators. Comparisons push 1 or 0.
+    Add,
+    Sub,
+    Mul,
+    Div,
+    Eq,
+    Neq,
+    Lt,
+    Gt,
+    Le,
+    Ge,
+    /// Negate the top value.
+    Neg,
+    /// Go to instruction `operand`.
+    Jump,
+    /// Pop, and go to instruction `operand` if the value was zero.
+    JumpIfZero,
+    /// Pop the arguments of `calls[operand]` and push its result.
+    Call,
+    /// Pop and drop.
+    Pop,
+    /// Pop and stop with that value.
+    Return,
 }
 
 /// A single ternary instruction.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct TernaryInstruction {
-    pub opcode: Trit,
+    pub opcode: Opcode,
+    /// A number in balanced ternary. What it indexes depends on the opcode.
     pub operand: Vec<Trit>,
 }
 
@@ -110,6 +146,10 @@ pub struct TernaryInstruction {
 pub struct TernaryBytecode {
     pub instructions: Vec<TernaryInstruction>,
     pub constants: Vec<f64>,
+    /// The variable name of each slot. A `let` makes a new slot.
+    pub names: Vec<String>,
+    /// Function name and argument count for each `Call`.
+    pub calls: Vec<(String, usize)>,
 }
 
 impl Default for TernaryBytecode {
@@ -124,6 +164,8 @@ impl TernaryBytecode {
         Self {
             instructions: Vec::new(),
             constants: Vec::new(),
+            names: Vec::new(),
+            calls: Vec::new(),
         }
     }
 }
@@ -133,7 +175,8 @@ pub mod ternary {
     use crate::ast::Trit;
 
     /// Encode an integer into balanced ternary trits (most-significant first).
-    pub fn encode_int(mut n: i64) -> Vec<Trit> {
+    pub fn encode_int(n: i64) -> Vec<Trit> {
+        let mut n = i128::from(n);
         if n == 0 {
             return vec![Trit::Zero];
         }
@@ -153,11 +196,12 @@ pub mod ternary {
     }
 
     /// Decode balanced ternary trits back to an integer.
-    pub fn decode_int(trits: &[Trit]) -> i64 {
-        let mut val: i64 = 0;
+    /// `None` if the number does not fit in an `i64`.
+    pub fn decode_int(trits: &[Trit]) -> Option<i64> {
+        let mut val: i128 = 0;
         for &t in trits {
-            val = val * 3 + t.value() as i64;
+            val = val.checked_mul(3)?.checked_add(t.value().into())?;
         }
-        val
+        i64::try_from(val).ok()
     }
 }

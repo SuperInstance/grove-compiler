@@ -56,12 +56,11 @@ fn check_stmt(stmt: &Stmt, scope: &mut Scope) -> Result<(), GroveError> {
         }
         Stmt::If(cond, then_branch, else_branch) => {
             check_expr(cond, scope)?;
-            let mut inner = scope.clone();
-            for s in then_branch {
-                check_stmt(s, &mut inner)?;
-            }
-            for s in else_branch {
-                check_stmt(s, &mut inner)?;
+            for branch in [then_branch, else_branch] {
+                let mut inner = scope.clone();
+                for s in branch {
+                    check_stmt(s, &mut inner)?;
+                }
             }
             Ok(())
         }
@@ -108,7 +107,7 @@ pub fn const_eval(expr: &Expr) -> Option<f64> {
         Expr::Binary(l, op, r) => {
             let lv = const_eval(l)?;
             let rv = const_eval(r)?;
-            Some(match op {
+            let value = match op {
                 BinOp::Add => lv + rv,
                 BinOp::Sub => lv - rv,
                 BinOp::Mul => lv * rv,
@@ -124,7 +123,8 @@ pub fn const_eval(expr: &Expr) -> Option<f64> {
                 BinOp::Gt => f64::from((lv > rv) as u8),
                 BinOp::Le => f64::from((lv <= rv) as u8),
                 BinOp::Ge => f64::from((lv >= rv) as u8),
-            })
+            };
+            value.is_finite().then_some(value)
         }
         Expr::Unary(crate::ast::UnOp::Neg, e) => Some(-const_eval(e)?),
         _ => None,

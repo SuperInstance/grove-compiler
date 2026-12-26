@@ -45,7 +45,7 @@ impl Lexer {
         }
     }
 
-    fn read_number(&mut self) -> Token {
+    fn read_number(&mut self) -> Result<Token, GroveError> {
         let start = self.pos;
         while let Some(ch) = self.peek() {
             if ch.is_ascii_digit() || ch == '.' {
@@ -55,7 +55,13 @@ impl Lexer {
             }
         }
         let s: String = self.chars[start..self.pos].iter().collect();
-        Token::Number(s.parse::<f64>().unwrap_or(0.0))
+        match s.parse::<f64>() {
+            Ok(n) if n.is_finite() => Ok(Token::Number(n)),
+            _ => Err(GroveError::Lex {
+                message: format!("not a number this language can hold: {s}"),
+                pos: start,
+            }),
+        }
     }
 
     fn read_ident(&mut self) -> String {
@@ -82,7 +88,7 @@ impl Lexer {
                 }
                 Some(ch) => {
                     let tok = match ch {
-                        '0'..='9' => self.read_number(),
+                        '0'..='9' => self.read_number()?,
                         'a'..='z' | 'A'..='Z' | '_' => {
                             let word = self.read_ident();
                             match word.as_str() {
@@ -193,12 +199,21 @@ impl Lexer {
 pub struct Parser {
     tokens: Vec<Token>,
     pos: usize,
+    depth: usize,
 }
+
+/// Limit on brackets, operators and nested `if`s in one statement. It bounds
+/// the height of the tree, so that no source text can overflow the stack.
+pub const MAX_DEPTH: usize = 128;
 
 impl Parser {
     /// Create a new parser from a token stream.
     pub fn new(tokens: Vec<Token>) -> Self {
-        Self { tokens, pos: 0 }
+        Self {
+            tokens,
+            pos: 0,
+            depth: 0,
+        }
     }
 
     fn peek(&self) -> &Token {
@@ -232,7 +247,27 @@ impl Parser {
         Ok(Program { stmts })
     }
 
+    fn deeper(&mut self) -> Result<(), GroveError> {
+        self.depth += 1;
+        if self.depth > MAX_DEPTH {
+            return Err(GroveError::Parse {
+                message: format!("statement is deeper than {MAX_DEPTH}"),
+                pos: self.pos,
+            });
+        }
+        Ok(())
+    }
+
+    /// Parses one statement. Its sibling statements do not add to its depth.
     fn parse_stmt(&mut self) -> Result<Stmt, GroveError> {
+        let depth = self.depth;
+        self.deeper()?;
+        let stmt = self.parse_stmt_inner();
+        self.depth = depth;
+        stmt
+    }
+
+    fn parse_stmt_inner(&mut self) -> Result<Stmt, GroveError> {
         match self.peek().clone() {
             Token::Let => self.parse_let(),
             Token::If => self.parse_if_stmt(),
@@ -293,6 +328,7 @@ impl Parser {
             self.advance();
             if *self.peek() == Token::If {
                 // else if
+                self.deeper()?;
                 let stmt = self.parse_if_stmt()?;
                 vec![stmt]
             } else {
@@ -336,6 +372,7 @@ impl Parser {
                 BinOp::Eq | BinOp::Neq | BinOp::Lt | BinOp::Gt | BinOp::Le | BinOp::Ge
             ) {
                 self.advance();
+                self.deeper()?;
                 let right = self.parse_addition()?;
                 left = Expr::Binary(Box::new(left), op, Box::new(right));
             } else {
@@ -354,6 +391,7 @@ impl Parser {
                 _ => break,
             };
             self.advance();
+            self.deeper()?;
             let right = self.parse_multiplication()?;
             left = Expr::Binary(Box::new(left), op, Box::new(right));
         }
@@ -369,6 +407,7 @@ impl Parser {
                 _ => break,
             };
             self.advance();
+            self.deeper()?;
             let right = self.parse_unary()?;
             left = Expr::Binary(Box::new(left), op, Box::new(right));
         }
@@ -378,6 +417,7 @@ impl Parser {
     fn parse_unary(&mut self) -> Result<Expr, GroveError> {
         if *self.peek() == Token::Minus {
             self.advance();
+            self.deeper()?;
             let expr = self.parse_unary()?;
             Ok(Expr::Unary(UnOp::Neg, Box::new(expr)))
         } else {
@@ -386,6 +426,9 @@ impl Parser {
     }
 
     fn parse_primary(&mut self) -> Result<Expr, GroveError> {
+        if matches!(self.peek(), Token::LParen | Token::If | Token::Ident(_)) {
+            self.deeper()?;
+        }
         match self.peek().clone() {
             Token::Number(n) => {
                 self.advance();
@@ -423,49 +466,37 @@ impl Parser {
         }
     }
 
+    /// `if c { e; } else { e; }`. Each branch is exactly one expression, and
+    /// `else` is required, because an expression must have a value.
     fn parse_if_expr(&mut self) -> Result<Expr, GroveError> {
         self.advance(); // consume 'if'
         let cond = self.parse_expr()?;
-        self.expect(&Token::LBrace)?;
-        let then_block = self.parse_block()?;
-        self.expect(&Token::RBrace)?;
-        let then_expr = if then_block.len() == 1 {
-            match &then_block[0] {
-                Stmt::Expr(e) => e.clone(),
-                Stmt::Return(e) => e.clone(),
-                _ => Expr::Literal(0.0),
-            }
+        let then_expr = self.parse_value_block()?;
+        self.expect(&Token::Else)?;
+        let else_expr = if *self.peek() == Token::If {
+            self.deeper()?;
+            self.parse_if_expr()?
         } else {
-            Expr::Literal(0.0)
-        };
-        let else_expr = if *self.peek() == Token::Else {
-            self.advance();
-            if *self.peek() == Token::LBrace {
-                self.advance();
-                let else_block = self.parse_block()?;
-                self.expect(&Token::RBrace)?;
-                if else_block.len() == 1 {
-                    match &else_block[0] {
-                        Stmt::Expr(e) => e.clone(),
-                        Stmt::Return(e) => e.clone(),
-                        _ => Expr::Literal(0.0),
-                    }
-                } else {
-                    Expr::Literal(0.0)
-                }
-            } else if *self.peek() == Token::If {
-                self.parse_if_expr()?
-            } else {
-                Expr::Literal(0.0)
-            }
-        } else {
-            Expr::Literal(0.0)
+            self.parse_value_block()?
         };
         Ok(Expr::If(
             Box::new(cond),
             Box::new(then_expr),
             Box::new(else_expr),
         ))
+    }
+
+    fn parse_value_block(&mut self) -> Result<Expr, GroveError> {
+        self.expect(&Token::LBrace)?;
+        let mut block = self.parse_block()?;
+        self.expect(&Token::RBrace)?;
+        match (block.pop(), block.is_empty()) {
+            (Some(Stmt::Expr(e)), true) => Ok(e),
+            _ => Err(GroveError::Parse {
+                message: "a branch of an if expression must be exactly one expression".into(),
+                pos: self.pos,
+            }),
+        }
     }
 }
 

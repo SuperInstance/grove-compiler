@@ -1,12 +1,13 @@
 //! # grove-compiler
 //!
-//! Season-based compiler pipeline with ternary bytecode emission.
+//! A small season-based compiler: stack-machine bytecode with balanced-ternary
+//! operands. It does not include a machine to run it.
 //!
 //! The four seasons of compilation:
 //! - **Spring** — Lexing and parsing (source → tokens → AST)
-//! - **Summer** — Type checking and scope validation
-//! - **Autumn** — Optimization (constant folding, dead code elimination, strength reduction)
-//! - **Winter** — Emission of balanced ternary bytecode {-1, 0, +1}
+//! - **Summer** — Scope checking (there are no types)
+//! - **Autumn** — Optimization (constant folding, dead branch removal)
+//! - **Winter** — Bytecode, operands in balanced ternary {-1, 0, +1}
 //!
 //! ## Example
 //!
@@ -25,7 +26,7 @@ pub mod summer;
 pub mod token;
 pub mod winter;
 
-pub use ast::{BinOp, Expr, Program, Stmt, TernaryBytecode, TernaryInstruction, Trit};
+pub use ast::{BinOp, Expr, Opcode, Program, Stmt, TernaryBytecode, TernaryInstruction, Trit};
 pub use autumn::autumn;
 pub use error::GroveError;
 pub use spring::spring;
