@@ -1,4 +1,6 @@
-use crate::ast::{ternary, BinOp, Expr, Program, Stmt, TernaryBytecode, TernaryInstruction, Trit, UnOp};
+use crate::ast::{
+    ternary, BinOp, Expr, Program, Stmt, TernaryBytecode, TernaryInstruction, Trit, UnOp,
+};
 
 /// Winter: emit balanced ternary bytecode from an optimized AST.
 /// Opcodes encoded as trits.
@@ -40,7 +42,9 @@ impl Emitter {
     }
 
     fn emit(&mut self, opcode: Trit, operand: Vec<Trit>) {
-        self.bytecode.instructions.push(TernaryInstruction { opcode, operand });
+        self.bytecode
+            .instructions
+            .push(TernaryInstruction { opcode, operand });
     }
 
     fn emit_stmt(&mut self, stmt: &Stmt) {

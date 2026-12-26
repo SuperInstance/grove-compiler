@@ -94,16 +94,46 @@ impl Lexer {
                                 _ => Token::Ident(word),
                             }
                         }
-                        '+' => { self.advance(); Token::Plus }
-                        '-' => { self.advance(); Token::Minus }
-                        '*' => { self.advance(); Token::Star }
-                        '/' => { self.advance(); Token::Slash }
-                        '(' => { self.advance(); Token::LParen }
-                        ')' => { self.advance(); Token::RParen }
-                        '{' => { self.advance(); Token::LBrace }
-                        '}' => { self.advance(); Token::RBrace }
-                        ';' => { self.advance(); Token::Semicolon }
-                        ',' => { self.advance(); Token::Comma }
+                        '+' => {
+                            self.advance();
+                            Token::Plus
+                        }
+                        '-' => {
+                            self.advance();
+                            Token::Minus
+                        }
+                        '*' => {
+                            self.advance();
+                            Token::Star
+                        }
+                        '/' => {
+                            self.advance();
+                            Token::Slash
+                        }
+                        '(' => {
+                            self.advance();
+                            Token::LParen
+                        }
+                        ')' => {
+                            self.advance();
+                            Token::RParen
+                        }
+                        '{' => {
+                            self.advance();
+                            Token::LBrace
+                        }
+                        '}' => {
+                            self.advance();
+                            Token::RBrace
+                        }
+                        ';' => {
+                            self.advance();
+                            Token::Semicolon
+                        }
+                        ',' => {
+                            self.advance();
+                            Token::Comma
+                        }
                         '=' => {
                             self.advance();
                             if self.peek() == Some('=') {
@@ -301,7 +331,10 @@ impl Parser {
     fn parse_comparison(&mut self) -> Result<Expr, GroveError> {
         let mut left = self.parse_addition()?;
         while let Some(op) = BinOp::from_token(self.peek()) {
-            if matches!(op, BinOp::Eq | BinOp::Neq | BinOp::Lt | BinOp::Gt | BinOp::Le | BinOp::Ge) {
+            if matches!(
+                op,
+                BinOp::Eq | BinOp::Neq | BinOp::Lt | BinOp::Gt | BinOp::Le | BinOp::Ge
+            ) {
                 self.advance();
                 let right = self.parse_addition()?;
                 left = Expr::Binary(Box::new(left), op, Box::new(right));
@@ -428,7 +461,11 @@ impl Parser {
         } else {
             Expr::Literal(0.0)
         };
-        Ok(Expr::If(Box::new(cond), Box::new(then_expr), Box::new(else_expr)))
+        Ok(Expr::If(
+            Box::new(cond),
+            Box::new(then_expr),
+            Box::new(else_expr),
+        ))
     }
 }
 

@@ -24,7 +24,9 @@ mod tests {
 
     #[test]
     fn lex_keywords() {
-        let tokens = spring::Lexer::new("let if else fn return").tokenize().unwrap();
+        let tokens = spring::Lexer::new("let if else fn return")
+            .tokenize()
+            .unwrap();
         assert_eq!(tokens[0], Token::Let);
         assert_eq!(tokens[1], Token::If);
         assert_eq!(tokens[2], Token::Else);
@@ -34,7 +36,9 @@ mod tests {
 
     #[test]
     fn lex_operators() {
-        let tokens = spring::Lexer::new("+ - * / == != < > <= >=").tokenize().unwrap();
+        let tokens = spring::Lexer::new("+ - * / == != < > <= >=")
+            .tokenize()
+            .unwrap();
         assert_eq!(tokens[0], Token::Plus);
         assert_eq!(tokens[1], Token::Minus);
         assert_eq!(tokens[2], Token::Star);
@@ -103,12 +107,10 @@ mod tests {
         // 2 + 3 * 4 should parse as 2 + (3 * 4)
         let prog = spring("let x = 2 + 3 * 4;").unwrap();
         match &prog.stmts[0] {
-            Stmt::Let(_, Expr::Binary(_, BinOp::Add, right)) => {
-                match right.as_ref() {
-                    Expr::Binary(_, BinOp::Mul, _) => {}
-                    _ => panic!("expected mul on right side"),
-                }
-            }
+            Stmt::Let(_, Expr::Binary(_, BinOp::Add, right)) => match right.as_ref() {
+                Expr::Binary(_, BinOp::Mul, _) => {}
+                _ => panic!("expected mul on right side"),
+            },
             _ => panic!("expected binary add"),
         }
     }
@@ -168,12 +170,10 @@ mod tests {
     fn parse_parens() {
         let prog = spring("let x = (2 + 3) * 4;").unwrap();
         match &prog.stmts[0] {
-            Stmt::Let(_, Expr::Binary(left, BinOp::Mul, _)) => {
-                match left.as_ref() {
-                    Expr::Binary(_, BinOp::Add, _) => {}
-                    _ => panic!("expected add inside parens"),
-                }
-            }
+            Stmt::Let(_, Expr::Binary(left, BinOp::Mul, _)) => match left.as_ref() {
+                Expr::Binary(_, BinOp::Add, _) => {}
+                _ => panic!("expected add inside parens"),
+            },
             _ => panic!("expected binary mul"),
         }
     }
@@ -220,7 +220,11 @@ mod tests {
     #[test]
     fn const_eval_binary() {
         use ast::BinOp;
-        let expr = Expr::Binary(Box::new(Expr::Literal(2.0)), BinOp::Add, Box::new(Expr::Literal(3.0)));
+        let expr = Expr::Binary(
+            Box::new(Expr::Literal(2.0)),
+            BinOp::Add,
+            Box::new(Expr::Literal(3.0)),
+        );
         assert_eq!(summer::const_eval(&expr), Some(5.0));
     }
 
