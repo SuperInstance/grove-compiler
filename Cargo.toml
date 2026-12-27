@@ -7,6 +7,10 @@ license = "MIT"
 repository = "https://github.com/SuperInstance/grove-compiler"
 keywords = ["compiler", "ternary", "bytecode", "parser", "seasons"]
 
+homepage = "https://github.com/SuperInstance/grove-compiler"
+documentation = "https://docs.rs/grove-compiler"
+readme = "README.md"
+categories = ["mathematics", "algorithms"]
 [dependencies]
 serde = { version = "1", features = ["derive"] }
 
