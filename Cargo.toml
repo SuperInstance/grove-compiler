@@ -1,12 +1,11 @@
 [package]
 name = "grove-compiler"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
-description = "A tree-based compiler for the SuperInstance ecosystem — AST as a grove of trees, type checking as ecological niche verification, and code generation as harvest season."
+description = "Season-based compiler pipeline with stack-machine bytecode with balanced-ternary operands — Spring→Summer→Autumn→Winter"
 license = "MIT"
 repository = "https://github.com/SuperInstance/grove-compiler"
-keywords = ["compiler", "ternary", "ast", "bytecode", "superinstance"]
-categories = ["compilers"]
+keywords = ["compiler", "ternary", "bytecode", "parser", "seasons"]
 
 [dependencies]
 serde = { version = "1", features = ["derive"] }
