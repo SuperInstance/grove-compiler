@@ -73,6 +73,22 @@ the end has none. Division by zero is left to your machine.
 interpreter of the source tree with a small machine running the bytecode, before
 and after autumn.
 
+## Installation
+
+```toml
+[dependencies]
+grove-compiler = "0.2"
+```
+
+## Limitations
+
+This is a 0.x research-grade crate: the API may change between minor versions, and it has not been independently audited. Where results are numerical, they are computed in floating point with tolerances, so validate against your own references before relying on them in production.
+
+## Links
+
+- API docs: https://docs.rs/grove-compiler
+- crates.io: https://crates.io/crates/grove-compiler
+
 ## License
 
 MIT
